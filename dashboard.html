@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RCM Command Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;}
+header{background:linear-gradient(135deg,#1a1f2e,#16213e);padding:18px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2d3748;}
+header h1{font-size:1.4rem;font-weight:700;color:#63b3ed;letter-spacing:1px;}
+header .subtitle{font-size:0.75rem;color:#718096;margin-top:2px;}
+.live-badge{background:#22543d;color:#68d391;padding:4px 12px;border-radius:20px;font-size:0.72rem;font-weight:600;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.6;}}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;padding:24px 32px 8px;}
+.kpi-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:transform 0.2s;}
+.kpi-card:hover{transform:translateY(-2px);}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.kpi-card.blue::before{background:#63b3ed;}
+.kpi-card.green::before{background:#68d391;}
+.kpi-card.red::before{background:#fc8181;}
+.kpi-card.yellow::before{background:#f6e05e;}
+.kpi-card.purple::before{background:#b794f4;}
+.kpi-card.orange::before{background:#f6ad55;}
+.kpi-label{font-size:0.7rem;color:#718096;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;}
+.kpi-value{font-size:1.7rem;font-weight:700;color:#e2e8f0;}
+.kpi-sub{font-size:0.72rem;color:#718096;margin-top:4px;}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:16px 32px;}
+.chart-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:20px;}
+.chart-card.full{grid-column:1/-1;}
+.chart-title{font-size:0.85rem;font-weight:600;color:#a0aec0;margin-bottom:16px;text-transform:uppercase;letter-spacing:1px;}
+canvas{max-height:260px;}
+.claims-table{width:100%;border-collapse:collapse;font-size:0.78rem;margin-top:8px;}
+.claims-table th{background:#2d3748;color:#a0aec0;padding:10px 12px;text-align:left;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+.claims-table td{padding:9px 12px;border-bottom:1px solid #2d3748;color:#cbd5e0;}
+.claims-table tr:hover td{background:#2d3748;}
+.badge{padding:3px 10px;border-radius:12px;font-size:0.68rem;font-weight:600;}
+.badge.paid{background:#22543d;color:#68d391;}
+.badge.denied{background:#742a2a;color:#fc8181;}
+.badge.pending{background:#744210;color:#f6ad55;}
+.badge.appealed{background:#44337a;color:#b794f4;}
+footer{text-align:center;padding:20px;color:#4a5568;font-size:0.72rem;border-top:1px solid #2d3748;margin-top:8px;}
+@media(max-width:768px){.charts-grid{grid-template-columns:1fr;}.kpi-grid{grid-template-columns:repeat(2,1fr);}.chart-card.full{grid-column:1;}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏥 RCM COMMAND CENTER</h1>
+    <div class="subtitle">Healthcare Revenue Cycle Management — sreeniverse.com</div>
+  </div>
+  <span class="live-badge">● LIVE</span>
+</header>
+<div class="kpi-grid">
+  <div class="kpi-card blue"><div class="kpi-label">Total Claims</div><div class="kpi-value" id="totalClaims">--</div><div class="kpi-sub">All time</div></div>
+  <div class="kpi-card green"><div class="kpi-label">Total Billed</div><div class="kpi-value" id="totalBilled">--</div><div class="kpi-sub">Gross charges</div></div>
+  <div class="kpi-card purple"><div class="kpi-label">Total Collected</div><div class="kpi-value" id="totalCollected">--</div><div class="kpi-sub">Payments received</div></div>
+  <div class="kpi-card red"><div class="kpi-label">Outstanding AR</div><div class="kpi-value" id="totalOutstanding">--</div><div class="kpi-sub">Pending collection</div></div>
+  <div class="kpi-card yellow"><div class="kpi-label">Collection Rate</div><div class="kpi-value" id="collectionRate">--</div><div class="kpi-sub">Net collection %</div></div>
+  <div class="kpi-card orange"><div class="kpi-label">Denial Rate</div><div class="kpi-value" id="denialRate">--</div><div class="kpi-sub">Claims denied %</div></div>
+  <div class="kpi-card green"><div class="kpi-label">First Pass Rate</div><div class="kpi-value" id="firstPassRate">--</div><div class="kpi-sub">Clean claim %</div></div>
+  <div class="kpi-card blue"><div class="kpi-label">Pending Claims</div><div class="kpi-value" id="pendingClaims">--</div><div class="kpi-sub">Awaiting response</div></div>
+</div>
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title">📈 Monthly Revenue Trend</div>
+    <canvas id="revenueChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">🔴 Denial by Category</div>
+    <canvas id="denialChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">⏳ AR Aging Buckets</div>
+    <canvas id="agingChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">📊 Claims Status Mix</div>
+    <canvas id="statusChart"></canvas>
+  </div>
+  <div class="chart-card full">
+    <div class="chart-title">📋 Recent Claims</div>
+    <table class="claims-table">
+      <thead><tr><th>Claim #</th><th>Patient</th><th>Provider</th><th>Payer</th><th>Billed</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead>
+      <tbody id="claimsBody"><tr><td colspan="8" style="text-align:center;padding:20px;color:#718096;">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<footer>RCM Command Center — Project #3 | Sreeniverse © 2026 | Auto-refreshes every 60s</footer>
+<script>
+const API='';
+const fmtD=v=>'$'+parseFloat(v).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+const fmtP=v=>parseFloat(v).toFixed(1)+'%';
+let revenueChart,denialChart,agingChart,statusChart;
+async function loadKPI(){
+  const {data:d}=await fetch(`${API}/api/rcm/kpi`).then(r=>r.json());
+  document.getElementById('totalClaims').textContent=d.total_claims;
+  document.getElementById('totalBilled').textContent=fmtD(d.total_billed);
+  document.getElementById('totalCollected').textContent=fmtD(d.total_collected);
+  document.getElementById('totalOutstanding').textContent=fmtD(d.total_outstanding);
+  document.getElementById('collectionRate').textContent=fmtP(d.net_collection_rate);
+  document.getElementById('denialRate').textContent=fmtP(d.denial_rate);
+  document.getElementById('firstPassRate').textContent=fmtP(d.first_pass_rate);
+  document.getElementById('pendingClaims').textContent=d.pending_claims;
+}
+async function loadRevenue(){
+  const {data}=await fetch(`${API}/api/rcm/revenue`).then(r=>r.json());
+  if(revenueChart)revenueChart.destroy();
+  revenueChart=new Chart(document.getElementById('revenueChart'),{
+    type:'bar',
+    data:{labels:data.map(x=>x.month),datasets:[
+      {label:'Billed',data:data.map(x=>parseFloat(x.billed)),backgroundColor:'rgba(99,179,237,0.7)',borderColor:'#63b3ed',borderWidth:1},
+      {label:'Collected',data:data.map(x=>parseFloat(x.collected)),backgroundColor:'rgba(104,211,145,0.7)',borderColor:'#68d391',borderWidth:1}
+    ]},
+    options:{responsive:true,plugins:{legend:{labels:{color:'#a0aec0'}}},scales:{x:{ticks:{color:'#718096'}},y:{ticks:{color:'#718096',callback:v=>'$'+v.toLocaleString()}}}}
+  });
+}
+async function loadDenials(){
+  const {data}=await fetch(`${API}/api/rcm/denials`).then(r=>r.json());
+  if(denialChart)denialChart.destroy();
+  denialChart=new Chart(document.getElementById('denialChart'),{
+    type:'doughnut',
+    data:{labels:data.map(x=>x.denial_category),datasets:[{data:data.map(x=>parseInt(x.denial_count)),backgroundColor:['#fc8181','#f6ad55','#f6e05e','#68d391','#63b3ed','#b794f4'],borderWidth:2,borderColor:'#1a1f2e'}]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#a0aec0',padding:12}}}}
+  });
+}
+async function loadAging(){
+  const {data}=await fetch(`${API}/api/rcm/aging`).then(r=>r.json());
+  const buckets={};
+  data.forEach(x=>{buckets[x.aging_bucket]=(buckets[x.aging_bucket]||0)+parseFloat(x.outstanding_amount);});
+  const order=['0-30 days','31-60 days','61-90 days','91-120 days','120+ days'];
+  const labels=order.filter(k=>buckets[k]!==undefined);
+  if(agingChart)agingChart.destroy();
+  agingChart=new Chart(document.getElementById('agingChart'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Outstanding',data:labels.map(k=>buckets[k]),backgroundColor:['#68d391','#f6e05e','#f6ad55','#fc8181','#742a2a'],borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#718096'}},y:{ticks:{color:'#718096',callback:v=>'$'+v.toLocaleString()}}}}
+  });
+}
+async function loadClaims(){
+  const {data}=await fetch(`${API}/api/rcm/claims`).then(r=>r.json());
+  document.getElementById('claimsBody').innerHTML=data.slice(0,15).map(c=>`
+    <tr>
+      <td>${c.claim_number}</td><td>${c.patient_name}</td><td>${c.provider_name}</td>
+      <td>${c.payer_name}</td><td>${fmtD(c.billed_amount)}</td><td>${fmtD(c.paid_amount)}</td>
+      <td>${fmtD(c.outstanding)}</td>
+      <td><span class="badge ${c.claim_status}">${c.claim_status.toUpperCase()}</span></td>
+    </tr>`).join('');
+  const counts={};
+  data.forEach(c=>{counts[c.claim_status]=(counts[c.claim_status]||0)+1;});
+  const sc={paid:'#68d391',denied:'#fc8181',pending:'#f6ad55',appealed:'#b794f4',submitted:'#63b3ed'};
+  if(statusChart)statusChart.destroy();
+  statusChart=new Chart(document.getElementById('statusChart'),{
+    type:'doughnut',
+    data:{labels:Object.keys(counts),datasets:[{data:Object.values(counts),backgroundColor:Object.keys(counts).map(k=>sc[k]||'#718096'),borderWidth:2,borderColor:'#1a1f2e'}]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#a0aec0',padding:12}}}}
+  });
+}
+async function loadAll(){
+  await Promise.all([loadKPI(),loadRevenue(),loadDenials(),loadAging(),loadClaims()]);
+}
+loadAll();
+setInterval(loadAll,60000);
+</script>
+</body>
+</html>

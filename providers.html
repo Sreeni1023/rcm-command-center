@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Provider Performance — RCM Command Center</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh;}
+header{background:linear-gradient(135deg,#1a1f2e,#16213e);padding:18px 32px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2d3748;}
+header h1{font-size:1.4rem;font-weight:700;color:#63b3ed;letter-spacing:1px;}
+header .subtitle{font-size:0.75rem;color:#718096;margin-top:2px;}
+.nav-links{display:flex;gap:12px;align-items:center;}
+.nav-links a{color:#a0aec0;text-decoration:none;font-size:0.78rem;padding:6px 14px;border-radius:8px;border:1px solid #2d3748;transition:all 0.2s;}
+.nav-links a:hover,.nav-links a.active{background:#63b3ed;color:#0f1117;border-color:#63b3ed;font-weight:600;}
+.live-badge{background:#22543d;color:#68d391;padding:4px 12px;border-radius:20px;font-size:0.72rem;font-weight:600;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.6;}}
+
+/* Provider Cards */
+.section{padding:24px 32px 8px;}
+.section-title{font-size:0.9rem;font-weight:700;color:#a0aec0;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.provider-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+.provider-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:transform 0.2s;}
+.provider-card:hover{transform:translateY(-2px);}
+.provider-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+.provider-card:nth-child(1)::before{background:#63b3ed;}
+.provider-card:nth-child(2)::before{background:#68d391;}
+.provider-card:nth-child(3)::before{background:#b794f4;}
+.provider-card:nth-child(4)::before{background:#f6ad55;}
+.provider-card:nth-child(5)::before{background:#fc8181;}
+.prov-name{font-size:1rem;font-weight:700;color:#e2e8f0;margin-bottom:2px;}
+.prov-specialty{font-size:0.72rem;color:#718096;margin-bottom:14px;}
+.prov-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.prov-stat label{font-size:0.65rem;color:#718096;text-transform:uppercase;letter-spacing:0.8px;display:block;}
+.prov-stat value{font-size:1.1rem;font-weight:700;color:#e2e8f0;}
+.prov-stat value.green{color:#68d391;}
+.prov-stat value.red{color:#fc8181;}
+.prov-stat value.yellow{color:#f6e05e;}
+.rate-bar{margin-top:14px;}
+.rate-bar label{font-size:0.65rem;color:#718096;text-transform:uppercase;letter-spacing:0.8px;display:flex;justify-content:space-between;margin-bottom:4px;}
+.bar-track{background:#2d3748;border-radius:4px;height:6px;}
+.bar-fill{height:6px;border-radius:4px;transition:width 0.8s ease;}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:8px 32px 16px;}
+.chart-card{background:#1a1f2e;border:1px solid #2d3748;border-radius:12px;padding:20px;}
+.chart-card.full{grid-column:1/-1;}
+.chart-title{font-size:0.85rem;font-weight:600;color:#a0aec0;margin-bottom:16px;text-transform:uppercase;letter-spacing:1px;}
+canvas{max-height:280px;}
+
+/* Payer Table */
+.table-wrap{padding:8px 32px 16px;}
+table{width:100%;border-collapse:collapse;font-size:0.78rem;background:#1a1f2e;border-radius:12px;overflow:hidden;border:1px solid #2d3748;}
+th{background:#2d3748;color:#a0aec0;padding:11px 14px;text-align:left;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;}
+td{padding:10px 14px;border-bottom:1px solid #2d3748;color:#cbd5e0;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#2d3748;}
+.badge{padding:3px 10px;border-radius:12px;font-size:0.68rem;font-weight:600;}
+.badge.good{background:#22543d;color:#68d391;}
+.badge.warn{background:#744210;color:#f6ad55;}
+.badge.bad{background:#742a2a;color:#fc8181;}
+
+/* CPT table */
+.cpt-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:8px 32px 24px;}
+
+footer{text-align:center;padding:20px;color:#4a5568;font-size:0.72rem;border-top:1px solid #2d3748;margin-top:8px;}
+@media(max-width:768px){.charts-grid,.cpt-grid{grid-template-columns:1fr;}.provider-grid{grid-template-columns:1fr;}.section,.charts-grid,.table-wrap,.cpt-grid{padding-left:16px;padding-right:16px;}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏥 RCM COMMAND CENTER</h1>
+    <div class="subtitle">Provider Performance & Payer Analysis — sreeniverse.com</div>
+  </div>
+  <div class="nav-links">
+    <a href="/dashboard">📊 Dashboard</a>
+    <a href="/providers" class="active">👨‍⚕️ Providers</a>
+    <span class="live-badge">● LIVE</span>
+  </div>
+</header>
+
+<!-- Provider Cards -->
+<div class="section">
+  <div class="section-title">👨‍⚕️ Provider Performance Summary</div>
+  <div class="provider-grid" id="providerGrid">
+    <div style="color:#718096;padding:20px;">Loading providers...</div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title">💰 Billed vs Collected by Provider</div>
+    <canvas id="providerRevenueChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">📉 Denial Rate by Provider</div>
+    <canvas id="providerDenialChart"></canvas>
+  </div>
+</div>
+
+<!-- Payer Comparison Table -->
+<div class="table-wrap">
+  <div class="section-title" style="padding:0 0 12px 0;">🏦 Payer Comparison</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Payer</th>
+        <th>Claims</th>
+        <th>Total Billed</th>
+        <th>Collected</th>
+        <th>Collection Rate</th>
+        <th>Denial Rate</th>
+        <th>Avg Days to Pay</th>
+        <th>Performance</th>
+      </tr>
+    </thead>
+    <tbody id="payerBody"><tr><td colspan="8" style="text-align:center;padding:20px;color:#718096;">Loading...</td></tr></tbody>
+  </table>
+</div>
+
+<!-- CPT Denials + Provider-Payer -->
+<div class="cpt-grid">
+  <div class="chart-card">
+    <div class="chart-title">🔴 Top Denied CPT Codes</div>
+    <canvas id="cptChart"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">🏦 Collection Rate by Payer</div>
+    <canvas id="payerCollectionChart"></canvas>
+  </div>
+</div>
+
+<!-- Provider x Payer breakdown table -->
+<div class="table-wrap">
+  <div class="section-title" style="padding:0 0 12px 0;">🔀 Provider × Payer Breakdown</div>
+  <table>
+    <thead>
+      <tr><th>Provider</th><th>Payer</th><th>Claims</th><th>Billed</th><th>Collected</th><th>Collection Rate</th></tr>
+    </thead>
+    <tbody id="provPayerBody"><tr><td colspan="6" style="text-align:center;padding:20px;color:#718096;">Loading...</td></tr></tbody>
+  </table>
+</div>
+
+<footer>RCM Command Center — Project #3 | Sreeniverse © 2026 | Auto-refreshes every 60s</footer>
+
+<script>
+const fmtD = v => '$' + parseFloat(v||0).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:0});
+const fmtP = v => parseFloat(v||0).toFixed(1) + '%';
+const colors = ['#63b3ed','#68d391','#b794f4','#f6ad55','#fc8181','#f6e05e'];
+
+let provRevenueChart, provDenialChart, cptChart, payerCollChart;
+
+function perfBadge(rate) {
+  const r = parseFloat(rate||0);
+  if(r >= 55) return '<span class="badge good">GOOD</span>';
+  if(r >= 40) return '<span class="badge warn">FAIR</span>';
+  return '<span class="badge bad">POOR</span>';
+}
+
+async function loadProviders() {
+  const {data} = await fetch('/api/rcm/providers').then(r=>r.json());
+
+  // Cards
+  document.getElementById('providerGrid').innerHTML = data.map((p,i) => `
+    <div class="provider-card">
+      <div class="prov-name">${p.provider_name}</div>
+      <div class="prov-specialty">${p.specialty||''} ${p.department ? '· '+p.department : ''}</div>
+      <div class="prov-stats">
+        <div class="prov-stat"><label>Total Claims</label><value>${p.total_claims}</value></div>
+        <div class="prov-stat"><label>Total Billed</label><value>${fmtD(p.total_billed)}</value></div>
+        <div class="prov-stat"><label>Collected</label><value class="green">${fmtD(p.total_collected)}</value></div>
+        <div class="prov-stat"><label>Outstanding</label><value class="yellow">${fmtD(p.total_outstanding)}</value></div>
+        <div class="prov-stat"><label>Denied</label><value class="red">${p.denied_claims}</value></div>
+        <div class="prov-stat"><label>Pending</label><value class="yellow">${p.pending_claims}</value></div>
+      </div>
+      <div class="rate-bar">
+        <label><span>Collection Rate</span><span>${fmtP(p.collection_rate)}</span></label>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(parseFloat(p.collection_rate||0),100)}%;background:${colors[i%colors.length]};"></div></div>
+      </div>
+      <div class="rate-bar">
+        <label><span>Denial Rate</span><span>${fmtP(p.denial_rate)}</span></label>
+        <div class="bar-track"><div class="bar-fill" style="width:${Math.min(parseFloat(p.denial_rate||0),100)}%;background:#fc8181;"></div></div>
+      </div>
+    </div>
+  `).join('');
+
+  // Billed vs Collected chart
+  if(provRevenueChart) provRevenueChart.destroy();
+  provRevenueChart = new Chart(document.getElementById('providerRevenueChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(p => p.provider_name.replace('Dr. ','').split(' ')[0]),
+      datasets: [
+        {label:'Billed', data:data.map(p=>parseFloat(p.total_billed||0)), backgroundColor:'rgba(99,179,237,0.7)', borderColor:'#63b3ed', borderWidth:1},
+        {label:'Collected', data:data.map(p=>parseFloat(p.total_collected||0)), backgroundColor:'rgba(104,211,145,0.7)', borderColor:'#68d391', borderWidth:1}
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{labels:{color:'#a0aec0'}}},scales:{x:{ticks:{color:'#718096'}},y:{ticks:{color:'#718096',callback:v=>'$'+v.toLocaleString()}}}}
+  });
+
+  // Denial Rate chart
+  if(provDenialChart) provDenialChart.destroy();
+  provDenialChart = new Chart(document.getElementById('providerDenialChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(p => p.provider_name.replace('Dr. ','').split(' ')[0]),
+      datasets: [{
+        label:'Denial Rate %',
+        data: data.map(p=>parseFloat(p.denial_rate||0)),
+        backgroundColor: data.map(p => parseFloat(p.denial_rate||0) > 20 ? 'rgba(252,129,129,0.8)' : 'rgba(104,211,145,0.7)'),
+        borderRadius: 6
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#718096'}},y:{ticks:{color:'#718096',callback:v=>v+'%'},max:35}}}
+  });
+}
+
+async function loadPayers() {
+  const {data} = await fetch('/api/rcm/payers').then(r=>r.json());
+
+  // Table
+  document.getElementById('payerBody').innerHTML = data.map(p => `
+    <tr>
+      <td><strong>${p.payer_name}</strong></td>
+      <td>${p.total_claims}</td>
+      <td>${fmtD(p.total_billed)}</td>
+      <td>${fmtD(p.total_collected)}</td>
+      <td>${fmtP(p.collection_rate)}</td>
+      <td>${fmtP(p.denial_rate)}</td>
+      <td>${p.avg_days_to_pay ? p.avg_days_to_pay+' days' : 'N/A'}</td>
+      <td>${perfBadge(p.collection_rate)}</td>
+    </tr>
+  `).join('');
+
+  // Payer collection rate chart
+  if(payerCollChart) payerCollChart.destroy();
+  payerCollChart = new Chart(document.getElementById('payerCollectionChart'), {
+    type: 'doughnut',
+    data: {
+      labels: data.map(p=>p.payer_name),
+      datasets: [{
+        data: data.map(p=>parseFloat(p.collection_rate||0)),
+        backgroundColor: colors,
+        borderWidth: 2,
+        borderColor: '#1a1f2e'
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#a0aec0',padding:12}}}}
+  });
+}
+
+async function loadCPT() {
+  const {data} = await fetch('/api/rcm/cpt-denials').then(r=>r.json());
+  if(cptChart) cptChart.destroy();
+  cptChart = new Chart(document.getElementById('cptChart'), {
+    type: 'bar',
+    data: {
+      labels: data.map(d=>d.cpt_code),
+      datasets: [{
+        label:'Denied Claims',
+        data: data.map(d=>parseInt(d.denied_count||0)),
+        backgroundColor: 'rgba(252,129,129,0.8)',
+        borderColor: '#fc8181',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options:{
+      indexAxis:'y',
+      responsive:true,
+      plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#718096'}},y:{ticks:{color:'#718096'}}}
+    }
+  });
+}
+
+async function loadProviderPayer() {
+  const {data} = await fetch('/api/rcm/provider-payer').then(r=>r.json());
+  document.getElementById('provPayerBody').innerHTML = data.map(d => `
+    <tr>
+      <td>${d.provider_name}</td>
+      <td>${d.payer_name}</td>
+      <td>${d.claim_count}</td>
+      <td>${fmtD(d.billed)}</td>
+      <td>${fmtD(d.collected)}</td>
+      <td>${perfBadge(d.collection_rate)} ${fmtP(d.collection_rate)}</td>
+    </tr>
+  `).join('');
+}
+
+async function loadAll() {
+  await Promise.all([loadProviders(), loadPayers(), loadCPT(), loadProviderPayer()]);
+}
+
+loadAll();
+setInterval(loadAll, 60000);
+</script>
+</body>
+</html>
